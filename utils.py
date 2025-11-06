@@ -68,7 +68,12 @@ class PriceCollector:
             'debt': None,  # 有利子負債（億円）- 計算値
             'cash': None,  # 現金等残高（億円）
             'debt_cash_ratio': None,  # 有利子負債対現金比率
-            'psr': None  # 予想PSR
+            'psr': None,  # 予想PSR
+            # Phase 3: 追加フィールド
+            'is_profit_increasing': None,  # 予想営業利益が増益か
+            'is_sales_increasing_5years': None,  # 売上5期前から増収か
+            'profit_growth_rate': None,  # 営業利益成長率（%）
+            'sales_history': None  # 売上履歴（リスト）
         }
 
         try:
@@ -289,6 +294,91 @@ class PriceCollector:
                     if fundamentals['debt'] is not None and fundamentals['cash']:
                         if fundamentals['cash'] > 0:
                             fundamentals['debt_cash_ratio'] = fundamentals['debt'] / fundamentals['cash']
+
+                    # Phase 3: 営業利益・売上高の時系列分析
+                    for table in finance_tables:
+                        rows = table.find_all('tr')
+                        if not rows:
+                            continue
+
+                        header_row = rows[0]
+                        headers = [cell.get_text(strip=True) for cell in header_row.find_all(['th', 'td'])]
+
+                        if '売上高' not in headers or '営業益' not in headers:
+                            continue
+
+                        sales_col = headers.index('売上高')
+                        profit_col = headers.index('営業益')
+
+                        sales_data = []
+                        profit_data = []
+                        forecast_profit = None
+                        last_actual_profit = None
+
+                        for row in rows[1:]:
+                            all_cells = row.find_all(['th', 'td'])
+                            if not all_cells or len(all_cells) <= max(sales_col, profit_col):
+                                continue
+
+                            period_text = all_cells[0].get_text(strip=True)
+
+                            # 「前期比」などのサマリー行をスキップ
+                            if '前期比' in period_text or '比' in period_text:
+                                continue
+
+                            sales_text = all_cells[sales_col].get_text(strip=True)
+                            profit_text = all_cells[profit_col].get_text(strip=True)
+
+                            # 予想データ
+                            if '予' in period_text:
+                                if profit_text and profit_text != '－':
+                                    try:
+                                        forecast_profit = float(profit_text.replace(',', ''))
+                                    except ValueError:
+                                        pass
+                            # 実績データ
+                            else:
+                                if sales_text and sales_text != '－':
+                                    try:
+                                        sales_value = float(sales_text.replace(',', ''))
+                                        sales_data.append({'period': period_text, 'value': sales_value})
+                                    except ValueError:
+                                        pass
+
+                                if profit_text and profit_text != '－':
+                                    try:
+                                        profit_value = float(profit_text.replace(',', ''))
+                                        profit_data.append({'period': period_text, 'value': profit_value})
+                                        if last_actual_profit is None:
+                                            last_actual_profit = profit_value
+                                    except ValueError:
+                                        pass
+
+                        # ⑤予想営業利益が増益かチェック
+                        if forecast_profit is not None and last_actual_profit is not None:
+                            fundamentals['is_profit_increasing'] = forecast_profit > last_actual_profit
+                            if last_actual_profit != 0:
+                                fundamentals['profit_growth_rate'] = ((forecast_profit - last_actual_profit) / abs(last_actual_profit)) * 100
+
+                        # ④売上5期前から増収かチェック
+                        if len(sales_data) >= 5:
+                            # 5期以上のデータがある場合のみチェック
+                            sales_data_sorted = list(reversed(sales_data[:5]))
+                            fundamentals['sales_history'] = sales_data_sorted
+
+                            is_all_increasing = True
+                            for i in range(1, len(sales_data_sorted)):
+                                if sales_data_sorted[i]['value'] <= sales_data_sorted[i-1]['value']:
+                                    is_all_increasing = False
+                                    break
+
+                            fundamentals['is_sales_increasing_5years'] = is_all_increasing
+                        elif len(sales_data) > 0:
+                            # 5期未満の場合は条件をスキップ（上場後5年未満など）
+                            fundamentals['is_sales_increasing_5years'] = True  # スキップ扱い
+                            fundamentals['sales_history'] = sales_data
+
+                        break
 
             except Exception as e:
                 logger.info(f"Phase 2データ取得エラー {code}: {e}")

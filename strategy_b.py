@@ -166,6 +166,29 @@ class StrategyB:
                     logger.info(f"負債比率超過: {code} ({name}) {debt_cash_ratio:.2f}倍 > {max_debt_cash_ratio}倍")
                     continue
 
+                # ルールB ⑤予想営業利益が増益
+                is_profit_increasing = fundamentals.get('is_profit_increasing')
+
+                if is_profit_increasing is None:
+                    logger.info(f"営業利益データなし: {code} ({name})")
+                    continue
+
+                if not is_profit_increasing:
+                    profit_growth = fundamentals.get('profit_growth_rate', 0)
+                    logger.info(f"営業利益減益: {code} ({name}) 成長率 {profit_growth:.1f}%")
+                    continue
+
+                # ルールB ④売上5期前から増収
+                is_sales_increasing_5years = fundamentals.get('is_sales_increasing_5years')
+
+                if is_sales_increasing_5years is None:
+                    logger.info(f"売上履歴データ不足: {code} ({name})")
+                    continue
+
+                if not is_sales_increasing_5years:
+                    logger.info(f"売上増収条件未達: {code} ({name})")
+                    continue
+
                 # モメンタム分析
                 momentum_analysis = self.analyze_momentum(code, name)
 
