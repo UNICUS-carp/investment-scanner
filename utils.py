@@ -73,7 +73,9 @@ class PriceCollector:
             'is_profit_increasing': None,  # 予想営業利益が増益か
             'is_sales_increasing_5years': None,  # 売上5期前から増収か
             'profit_growth_rate': None,  # 営業利益成長率（%）
-            'sales_history': None  # 売上履歴（リスト）
+            'sales_history': None,  # 売上履歴（リスト）
+            'sales_data_periods': 0,  # 取得できた売上データの期数
+            'sales_data_insufficient': False  # 売上データ不足フラグ
         }
 
         try:
@@ -361,9 +363,16 @@ class PriceCollector:
                                 fundamentals['profit_growth_rate'] = ((forecast_profit - last_actual_profit) / abs(last_actual_profit)) * 100
 
                         # ④売上5期前から増収かチェック
-                        if len(sales_data) >= 5:
-                            # 5期以上のデータがある場合のみチェック
-                            sales_data_sorted = list(reversed(sales_data[:5]))
+                        fundamentals['sales_data_periods'] = len(sales_data)
+
+                        if len(sales_data) >= 4:
+                            # 4期以上のデータがある場合にチェック
+                            # 5期あれば5期、4期なら4期でチェック
+                            check_periods = min(len(sales_data), 5)
+
+                            # データは既に古い順（昇順）なのでそのまま使用
+                            sales_data_sorted = sales_data[:check_periods]
+
                             fundamentals['sales_history'] = sales_data_sorted
 
                             is_all_increasing = True
@@ -373,10 +382,17 @@ class PriceCollector:
                                     break
 
                             fundamentals['is_sales_increasing_5years'] = is_all_increasing
+                            fundamentals['sales_data_insufficient'] = False
                         elif len(sales_data) > 0:
-                            # 5期未満の場合は条件をスキップ（上場後5年未満など）
+                            # 3期以下の場合は条件をスキップ（上場後4年未満）
                             fundamentals['is_sales_increasing_5years'] = True  # スキップ扱い
                             fundamentals['sales_history'] = sales_data
+                            fundamentals['sales_data_insufficient'] = True
+                            logger.info(f"売上データ不足: {code} - {len(sales_data)}期分のみ取得（4期未満のためスキップ）")
+                        else:
+                            # データが全く取得できない場合
+                            fundamentals['sales_data_insufficient'] = True
+                            logger.warning(f"売上データ取得不可: {code} - データが見つかりませんでした")
 
                         break
 

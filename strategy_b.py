@@ -180,13 +180,22 @@ class StrategyB:
 
                 # ルールB ④売上5期前から増収
                 is_sales_increasing_5years = fundamentals.get('is_sales_increasing_5years')
+                sales_data_periods = fundamentals.get('sales_data_periods', 0)
+                sales_data_insufficient = fundamentals.get('sales_data_insufficient', False)
 
                 if is_sales_increasing_5years is None:
                     logger.info(f"売上履歴データ不足: {code} ({name})")
                     continue
 
+                # 売上データが不足している場合の詳細レポート
+                if sales_data_insufficient and sales_data_periods == 0:
+                    logger.warning(f"⚠️  売上データ取得不可: {code} ({name}) - 4期以上経営している可能性がありますがデータが取得できませんでした")
+                    continue
+
                 if not is_sales_increasing_5years:
-                    logger.info(f"売上増収条件未達: {code} ({name})")
+                    # スキップ扱いでない場合（＝実際に増収条件を満たさなかった場合）
+                    if not sales_data_insufficient:
+                        logger.info(f"売上増収条件未達: {code} ({name}) - {sales_data_periods}期分のデータで判定")
                     continue
 
                 # モメンタム分析
