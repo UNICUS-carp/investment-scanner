@@ -1,0 +1,8 @@
+{
+  "per_min": 10,
+  "per_max": 40,
+  "max_recommendations": 3,
+  "max_market_cap": 300,
+  "min_equity_ratio": 30,
+  "comment": "戦略A: PER 10-40倍, 戦略B: 時価総額300億円以下・自己資本比率30%以上, 最大推奨数: 各戦略3件"
+}
