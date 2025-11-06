@@ -60,7 +60,15 @@ class PriceCollector:
             'volume': None,
             'per_unavailable_reason': None,
             'market_cap': None,  # 時価総額（億円）
-            'equity_ratio': None  # 自己資本比率（%）
+            'equity_ratio': None,  # 自己資本比率（%）
+            # Phase 2: 追加フィールド
+            'forecast_sales_億円': None,  # 予想売上高（億円）
+            'equity': None,  # 自己資本（百万円）
+            'debt_ratio': None,  # 有利子負債倍率
+            'debt': None,  # 有利子負債（億円）- 計算値
+            'cash': None,  # 現金等残高（億円）
+            'debt_cash_ratio': None,  # 有利子負債対現金比率
+            'psr': None  # 予想PSR
         }
 
         try:
@@ -151,6 +159,139 @@ class PriceCollector:
                                 if equity_match:
                                     fundamentals['equity_ratio'] = float(equity_match.group(1).replace(',', ''))
                                 break
+
+            # Phase 2: financeページからデータ取得
+            try:
+                finance_url = f'https://kabutan.jp/stock/finance?code={code}'
+                finance_response = requests.get(finance_url, headers=self.headers, timeout=10)
+
+                if finance_response.status_code == 200:
+                    finance_soup = BeautifulSoup(finance_response.content, 'html.parser')
+                    finance_tables = finance_soup.find_all('table')
+
+                    # 予想売上高取得
+                    for table in finance_tables:
+                        rows = table.find_all('tr')
+                        if not rows:
+                            continue
+
+                        header_row = rows[0]
+                        headers = [cell.get_text(strip=True) for cell in header_row.find_all(['th', 'td'])]
+
+                        if '売上高' in headers:
+                            sales_col_idx = headers.index('売上高')
+
+                            for row in rows[1:]:
+                                all_cells = row.find_all(['th', 'td'])
+                                if not all_cells or len(all_cells) <= sales_col_idx:
+                                    continue
+
+                                period_text = all_cells[0].get_text(strip=True)
+
+                                if '予' in period_text:
+                                    sales_text = all_cells[sales_col_idx].get_text(strip=True)
+                                    if sales_text and sales_text != '－':
+                                        try:
+                                            sales_百万円 = float(sales_text.replace(',', ''))
+                                            fundamentals['forecast_sales_億円'] = sales_百万円 / 100
+                                            break
+                                        except ValueError:
+                                            continue
+
+                            if fundamentals['forecast_sales_億円']:
+                                break
+
+                    # 有利子負債倍率と自己資本取得
+                    for table in finance_tables:
+                        table_text = table.get_text()
+                        if '有利子負債倍率' not in table_text:
+                            continue
+
+                        rows = table.find_all('tr')
+                        if not rows:
+                            continue
+
+                        header_row = rows[0]
+                        headers = [cell.get_text(strip=True) for cell in header_row.find_all(['th', 'td'])]
+
+                        try:
+                            equity_col = headers.index('自己資本')
+                            debt_ratio_col = headers.index('有利子負債倍率')
+                        except ValueError:
+                            continue
+
+                        for row in rows[2:]:
+                            all_cells = row.find_all(['th', 'td'])
+                            if len(all_cells) <= max(equity_col, debt_ratio_col):
+                                continue
+
+                            equity_text = all_cells[equity_col].get_text(strip=True)
+                            debt_ratio_text = all_cells[debt_ratio_col].get_text(strip=True)
+
+                            if equity_text and debt_ratio_text and equity_text != '－' and debt_ratio_text != '－':
+                                try:
+                                    equity_value = float(equity_text.replace(',', ''))
+                                    debt_ratio_value = float(debt_ratio_text)
+
+                                    fundamentals['equity'] = equity_value
+                                    fundamentals['debt_ratio'] = debt_ratio_value
+
+                                    # 有利子負債を逆算
+                                    debt_百万円 = abs(equity_value) * debt_ratio_value
+                                    fundamentals['debt'] = debt_百万円 / 100
+                                    break
+                                except ValueError:
+                                    continue
+
+                        if fundamentals['debt']:
+                            break
+
+                    # 現金等残高取得
+                    for table in finance_tables:
+                        rows = table.find_all('tr')
+                        if not rows:
+                            continue
+
+                        header_row = rows[0]
+                        headers = [th.get_text(strip=True) for th in header_row.find_all(['th', 'td'])]
+
+                        if '現金等残高' not in headers:
+                            continue
+
+                        try:
+                            cash_col_idx = headers.index('現金等残高')
+                        except ValueError:
+                            continue
+
+                        for row in rows[1:4]:
+                            all_cells = row.find_all(['th', 'td'])
+                            if len(all_cells) <= cash_col_idx:
+                                continue
+
+                            cash_text = all_cells[cash_col_idx].get_text(strip=True)
+                            if cash_text and cash_text != '-':
+                                try:
+                                    cash_百万円 = float(cash_text.replace(',', ''))
+                                    fundamentals['cash'] = cash_百万円 / 100
+                                    break
+                                except ValueError:
+                                    continue
+
+                        if fundamentals['cash']:
+                            break
+
+                    # PSR計算
+                    if fundamentals['market_cap'] and fundamentals['forecast_sales_億円']:
+                        if fundamentals['forecast_sales_億円'] > 0:
+                            fundamentals['psr'] = fundamentals['market_cap'] / fundamentals['forecast_sales_億円']
+
+                    # 有利子負債対現金比率計算
+                    if fundamentals['debt'] is not None and fundamentals['cash']:
+                        if fundamentals['cash'] > 0:
+                            fundamentals['debt_cash_ratio'] = fundamentals['debt'] / fundamentals['cash']
+
+            except Exception as e:
+                logger.info(f"Phase 2データ取得エラー {code}: {e}")
 
         except Exception as e:
             logger.error(f"基本情報取得エラー {code}: {e}")
