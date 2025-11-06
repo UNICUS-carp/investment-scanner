@@ -142,6 +142,30 @@ class StrategyB:
                     logger.info(f"自己資本比率不足: {code} ({name}) {equity_ratio:.1f}% < {min_equity_ratio}%")
                     continue
 
+                # ルールB ⑦予想PSR 2.5倍以下
+                psr = fundamentals.get('psr')
+                max_psr = self.config.get('max_psr', 2.5)
+
+                if psr is None:
+                    logger.info(f"PSRデータなし: {code} ({name})")
+                    continue
+
+                if psr > max_psr:
+                    logger.info(f"PSR超過: {code} ({name}) {psr:.2f}倍 > {max_psr}倍")
+                    continue
+
+                # ルールB ⑥有利子負債対現金比率 3倍以下
+                debt_cash_ratio = fundamentals.get('debt_cash_ratio')
+                max_debt_cash_ratio = self.config.get('max_debt_cash_ratio', 3.0)
+
+                if debt_cash_ratio is None:
+                    logger.info(f"負債比率データなし: {code} ({name})")
+                    continue
+
+                if debt_cash_ratio > max_debt_cash_ratio:
+                    logger.info(f"負債比率超過: {code} ({name}) {debt_cash_ratio:.2f}倍 > {max_debt_cash_ratio}倍")
+                    continue
+
                 # モメンタム分析
                 momentum_analysis = self.analyze_momentum(code, name)
 

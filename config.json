@@ -4,5 +4,7 @@
   "max_recommendations": 3,
   "max_market_cap": 300,
   "min_equity_ratio": 30,
-  "comment": "戦略A: PER 10-40倍, 戦略B: 時価総額300億円以下・自己資本比率30%以上, 最大推奨数: 各戦略3件"
+  "max_psr": 2.5,
+  "max_debt_cash_ratio": 3.0,
+  "comment": "戦略A: PER 10-40倍, 戦略B: 時価総額300億円以下・自己資本比率30%以上・予想PSR2.5倍以下・有利子負債対現金比率3倍以下, 最大推奨数: 各戦略3件"
 }
