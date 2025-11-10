@@ -10,6 +10,23 @@ echo ""
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 LAUNCH_AGENTS_DIR="$HOME/Library/LaunchAgents"
 
+# Python3のパスを検出
+PYTHON3_PATH=$(which python3)
+if [ -z "$PYTHON3_PATH" ]; then
+    echo "❌ エラー: python3が見つかりません"
+    exit 1
+fi
+
+echo "🐍 Python3パス: $PYTHON3_PATH"
+echo ""
+
+# plistファイルのPython3パスを更新
+sed -i '' "s|<string>/usr/local/bin/python3</string>|<string>$PYTHON3_PATH</string>|g" "$SCRIPT_DIR/com.investment.scanner.morning.plist"
+sed -i '' "s|<string>/opt/anaconda3/bin/python3</string>|<string>$PYTHON3_PATH</string>|g" "$SCRIPT_DIR/com.investment.scanner.morning.plist"
+
+sed -i '' "s|<string>/usr/local/bin/python3</string>|<string>$PYTHON3_PATH</string>|g" "$SCRIPT_DIR/com.investment.scanner.afternoon.plist"
+sed -i '' "s|<string>/opt/anaconda3/bin/python3</string>|<string>$PYTHON3_PATH</string>|g" "$SCRIPT_DIR/com.investment.scanner.afternoon.plist"
+
 # LaunchAgentsディレクトリが存在しない場合は作成
 mkdir -p "$LAUNCH_AGENTS_DIR"
 

@@ -7,7 +7,7 @@
 
     <key>ProgramArguments</key>
     <array>
-        <string>/usr/local/bin/python3</string>
+        <string>/opt/anaconda3/bin/python3</string>
         <string>/Users/macmini-carp/Desktop/investment_scanner/main.py</string>
         <string>report</string>
         <string>afternoon</string>
