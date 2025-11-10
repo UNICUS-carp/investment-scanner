@@ -75,7 +75,7 @@ def display_recommendations(recommendations: list, strategy_name: str):
         print(f"     理由: {rec['recommendation_reason']}")
 
 
-def run_scan(config: dict):
+def run_scan(config: dict, send_to_notes: bool = True):
     """手動スキャン実行"""
     print("=" * 70)
     print("📊 シンプル投資銘柄スキャナー")
@@ -115,6 +115,35 @@ def run_scan(config: dict):
     print(f"   戦略B: {len(recommendations_b)}件")
     print(f"   合計: {results['total_recommendations']}件")
     print("=" * 70)
+
+    # Mac Notesに送信
+    if send_to_notes:
+        print()
+        logger.info("📤 Mac Notesに送信中...")
+
+        # レポート生成
+        report_generator = ReportGenerator()
+        report = report_generator.generate_comparison_report(
+            'afternoon_close',  # デフォルトは後場終了後として扱う
+            recommendations_a,
+            recommendations_b
+        )
+
+        # レポート保存
+        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+        report_file = f'results/report_manual_{timestamp}.txt'
+        report_generator.save_report(report, report_file)
+
+        # Notes送信
+        notes_sender = NotesSender()
+        success = notes_sender.send_report(report, 'afternoon_close')
+
+        if success:
+            logger.info("✅ レポート送信成功 - Notesアプリの「投資レポート」フォルダを確認してください")
+            print("✅ Mac Notesに送信しました")
+        else:
+            logger.warning("⚠️ レポート送信失敗（ファイルには保存済み）")
+            print("⚠️ Notes送信に失敗しました（結果はファイルに保存済み）")
 
 
 def run_report(config: dict, session_type: str):
