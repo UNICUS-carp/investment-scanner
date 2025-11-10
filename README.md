@@ -28,20 +28,49 @@
 
 ## 使い方
 
-### 手動スキャン（即座に実行）
+### 🤖 自動実行（推奨）- macOS launchd
+
+**一度設定すれば、PC起動中は自動で毎日実行されます。**
+
 ```bash
-cd /Users/macmini-carp/Desktop/investment_scanner
-python3 main.py
+# インストール（初回のみ）
+./install_automation.sh
+
+# アンインストール（停止したい場合）
+./uninstall_automation.sh
 ```
 
-### スケジューラーモード（常駐して自動実行）
+**設定内容:**
+- 前場終了後: 毎日 12:35 に自動実行
+- 後場終了後: 毎日 15:35 に自動実行
+- PC再起動後も自動で有効
+- ログは `logs/` ディレクトリに保存
+
+**動作確認:**
+```bash
+# サービスが起動しているか確認
+launchctl list | grep investment
+
+# ログを確認
+tail -f logs/afternoon.log
+```
+
+### 📱 手動スキャン（即座に実行）
+```bash
+python3 main.py
+```
+結果をコンソールに表示し、Mac Notesにも送信します。
+
+### ⏰ スケジューラーモード（常駐して自動実行）※旧方式
 ```bash
 python3 main.py schedule
 ```
 前場後（12:35）と後場後（15:35）に自動でレポートを生成してNotesに送信します。
 Ctrl+Cで停止するまで常駐します。
 
-### レポート生成（今すぐレポート作成）
+**注意:** launchdによる自動実行を設定済みの場合、このモードは不要です。
+
+### 📊 レポート生成（今すぐレポート作成）
 ```bash
 # 前場終了後レポート
 python3 main.py report morning
@@ -98,13 +127,30 @@ investment_scanner/
 
 ## 運用例
 
-### 平日自動運用
-1. ターミナルで`python3 main.py schedule`を実行
-2. そのまま常駐させておく
-3. 前場後と後場後に自動でレポートがNotesに届く
-4. iPhoneで確認
+### 🎯 推奨運用方法（完全自動）
 
-### 手動確認
+1. **初回セットアップ**
+   ```bash
+   cd /Users/macmini-carp/Desktop/investment_scanner
+   ./install_automation.sh
+   ```
+
+2. **あとは自動で動きます**
+   - PCを起動しておくだけ
+   - 12:35と15:35に自動実行
+   - Mac Notesに自動送信
+   - iPhoneで確認
+
+3. **ログ確認（必要に応じて）**
+   ```bash
+   # 最新のログを確認
+   tail -f logs/afternoon.log
+
+   # エラーログを確認
+   tail -f logs/afternoon_error.log
+   ```
+
+### 📝 手動確認（任意のタイミング）
 ```bash
 # 今すぐスキャン実行
 python3 main.py
@@ -119,14 +165,34 @@ python3 main.py report afternoon
 - 取得できる銘柄数は限られています
 - 推奨銘柄は参考情報であり、投資判断は自己責任でお願いします
 - Mac Notesへの送信にはmacOSが必要です
+- **自動実行にはPCが起動している必要があります**（スリープ状態では実行されません）
 
 ## トラブルシューティング
+
+### 自動実行が動かない
+```bash
+# サービスの状態を確認
+launchctl list | grep investment
+
+# 手動でテスト実行
+python3 main.py report afternoon
+
+# ログを確認
+tail logs/afternoon_error.log
+```
 
 ### Notes送信が失敗する
 1. Notesアプリが起動しているか確認
 2. iCloudアカウントにログインしているか確認
 3. 手動で「投資レポート」フォルダを作成してみる
 
-### スケジューラーが動かない
-- `pip3 install schedule`を実行
-- システム時刻が正確か確認
+### 自動実行を停止したい
+```bash
+./uninstall_automation.sh
+```
+
+### 自動実行を再インストール
+```bash
+./uninstall_automation.sh
+./install_automation.sh
+```

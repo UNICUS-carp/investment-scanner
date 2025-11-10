@@ -34,6 +34,7 @@ env/
 
 # Results and logs
 results/
+logs/
 *.log
 
 # macOS
