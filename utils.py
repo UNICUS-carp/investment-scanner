@@ -208,6 +208,57 @@ class PriceCollector:
                             if fundamentals['forecast_sales_億円']:
                                 break
 
+                    # 自己資本比率取得（財務ページから）
+                    for table in finance_tables:
+                        rows = table.find_all('tr')
+                        if not rows:
+                            continue
+
+                        # ヘッダー行を確認
+                        header_cells = rows[0].find_all(['th', 'td'])
+                        headers = [cell.get_text(strip=True) for cell in header_cells]
+
+                        if '自己資本比率' in headers:
+                            try:
+                                equity_ratio_col_idx = headers.index('自己資本比率')
+
+                                # すべての実績データを収集
+                                actual_data = []
+
+                                for row in rows[1:]:
+                                    cells = row.find_all(['th', 'td'])
+                                    if len(cells) <= equity_ratio_col_idx:
+                                        continue
+
+                                    # 決算期セルを確認
+                                    period_text = cells[0].get_text(strip=True) if cells else ''
+
+                                    # 空行をスキップ
+                                    if not period_text:
+                                        continue
+
+                                    # 予想データ（「I」マーク付き）をスキップ
+                                    if 'I' in period_text:
+                                        continue
+
+                                    # 自己資本比率を抽出
+                                    equity_ratio_text = cells[equity_ratio_col_idx].get_text(strip=True)
+                                    equity_ratio_match = re.search(r'([\d,\.]+)', equity_ratio_text)
+
+                                    if equity_ratio_match:
+                                        equity_ratio_value = float(equity_ratio_match.group(1).replace(',', ''))
+                                        actual_data.append(equity_ratio_value)
+
+                                # 最新の実績データを採用（テーブルは古い順なので最後）
+                                if actual_data:
+                                    fundamentals['equity_ratio'] = actual_data[-1]
+                                    logger.info(f"自己資本比率取得: {code} = {actual_data[-1]}%")
+
+                            except (ValueError, IndexError) as e:
+                                logger.debug(f"自己資本比率取得エラー {code}: {e}")
+
+                            break
+
                     # 有利子負債倍率と自己資本取得
                     for table in finance_tables:
                         table_text = table.get_text()
