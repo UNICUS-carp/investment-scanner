@@ -138,7 +138,13 @@ class StrategyB:
                 equity_ratio = fundamentals.get('equity_ratio')
                 min_equity_ratio = self.config.get('min_equity_ratio', 30)  # %
 
-                if equity_ratio is not None and equity_ratio < min_equity_ratio:
+                # データが取得できない場合も除外
+                if equity_ratio is None:
+                    logger.info(f"自己資本比率データなし: {code} ({name}) - 除外")
+                    continue
+
+                # データがある場合のみ条件チェック
+                if equity_ratio < min_equity_ratio:
                     logger.info(f"自己資本比率不足: {code} ({name}) {equity_ratio:.1f}% < {min_equity_ratio}%")
                     continue
 
